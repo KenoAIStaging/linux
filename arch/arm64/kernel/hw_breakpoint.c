@@ -937,6 +937,25 @@ bool hw_breakpoint_step_only(struct task_struct *tsk)
 	return (debug_info->bps_disabled || debug_info->wps_disabled) &&
 	       !debug_info->suspended_step;
 }
+NOKPROBE_SYMBOL(hw_breakpoint_step_only);
+
+/*
+ * ptrace and uprobes must not cancel the step over a breakpoint or
+ * watchpoint, which would leave the task's breakpoints or watchpoints
+ * disabled, only change whether the step is reported as a single-step.
+ * Returns false if @tsk isn't stepping over a breakpoint or watchpoint.
+ */
+bool hw_breakpoint_step_set_user(struct task_struct *tsk, bool step)
+{
+	struct debug_info *debug_info = &tsk->thread.debug;
+
+	if (!debug_info->bps_disabled && !debug_info->wps_disabled)
+		return false;
+
+	debug_info->suspended_step = step;
+	return true;
+}
+NOKPROBE_SYMBOL(hw_breakpoint_step_set_user);
 
 /*
  * Context-switcher for restoring suspended CPU-bound breakpoints.
