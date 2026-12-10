@@ -340,6 +340,17 @@ void user_regs_reset_single_step(struct user_pt_regs *regs,
 		clear_user_regs_spsr_ss(regs);
 }
 
+/*
+ * Is @task single-stepping for ptrace or uprobes? TIF_SINGLESTEP is also set
+ * while the kernel steps @task over a hardware breakpoint or watchpoint (see
+ * do_breakpoint()), and that step must not be reported as a single-step.
+ */
+bool user_single_step_requested(struct task_struct *task)
+{
+	return test_tsk_thread_flag(task, TIF_SINGLESTEP) &&
+	       !hw_breakpoint_step_only(task);
+}
+
 /* Kernel API */
 void kernel_enable_single_step(struct pt_regs *regs)
 {

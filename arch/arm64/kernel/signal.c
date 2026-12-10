@@ -1597,7 +1597,7 @@ static void handle_signal(struct ksignal *ksig, struct pt_regs *regs)
 	ret |= !valid_user_regs(&regs->user_regs, current);
 
 	/* Step into the signal handler if we are stepping */
-	signal_setup_done(ret, ksig, test_thread_flag(TIF_SINGLESTEP));
+	signal_setup_done(ret, ksig, user_single_step_requested(current));
 }
 
 /*
