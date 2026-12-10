@@ -70,6 +70,7 @@ void user_rewind_single_step(struct task_struct *task);
 void user_fastforward_single_step(struct task_struct *task);
 void user_regs_reset_single_step(struct user_pt_regs *regs,
 				 struct task_struct *task);
+bool user_single_step_requested(struct task_struct *task);
 
 void kernel_enable_single_step(struct pt_regs *regs);
 void kernel_disable_single_step(void);
@@ -79,8 +80,14 @@ void kernel_fastforward_single_step(struct pt_regs *regs);
 
 #ifdef CONFIG_HAVE_HW_BREAKPOINT
 bool try_step_suspended_breakpoints(struct pt_regs *regs);
+bool hw_breakpoint_step_only(struct task_struct *tsk);
 #else
 static inline bool try_step_suspended_breakpoints(struct pt_regs *regs)
+{
+	return false;
+}
+
+static inline bool hw_breakpoint_step_only(struct task_struct *tsk)
 {
 	return false;
 }
