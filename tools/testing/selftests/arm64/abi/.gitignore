@@ -1,3 +1,4 @@
+hw_breakpoint_step
 hwcap
 ptrace
 seccomp_ptrace_x0_bypass
