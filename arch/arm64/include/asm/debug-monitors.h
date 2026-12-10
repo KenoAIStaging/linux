@@ -81,6 +81,7 @@ void kernel_fastforward_single_step(struct pt_regs *regs);
 #ifdef CONFIG_HAVE_HW_BREAKPOINT
 bool try_step_suspended_breakpoints(struct pt_regs *regs);
 bool hw_breakpoint_step_only(struct task_struct *tsk);
+bool hw_breakpoint_step_set_user(struct task_struct *tsk, bool step);
 #else
 static inline bool try_step_suspended_breakpoints(struct pt_regs *regs)
 {
@@ -88,6 +89,12 @@ static inline bool try_step_suspended_breakpoints(struct pt_regs *regs)
 }
 
 static inline bool hw_breakpoint_step_only(struct task_struct *tsk)
+{
+	return false;
+}
+
+static inline bool hw_breakpoint_step_set_user(struct task_struct *tsk,
+					       bool step)
 {
 	return false;
 }
