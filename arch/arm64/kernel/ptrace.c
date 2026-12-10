@@ -2447,7 +2447,7 @@ static void report_syscall_exit(struct pt_regs *regs)
 	int regno;
 
 	saved_reg = ptrace_save_reg(regs, PTRACE_SYSCALL_EXIT, &regno);
-	if (!test_thread_flag(TIF_SINGLESTEP)) {
+	if (!user_single_step_requested(current)) {
 		ptrace_report_syscall_exit(regs, 0);
 		regs->regs[regno] = saved_reg;
 	} else {
@@ -2495,7 +2495,7 @@ void syscall_trace_exit(struct pt_regs *regs)
 	if (flags & _TIF_SYSCALL_TRACEPOINT)
 		trace_sys_exit(regs, syscall_get_return_value(current, regs));
 
-	if (flags & (_TIF_SYSCALL_TRACE | _TIF_SINGLESTEP))
+	if ((flags & _TIF_SYSCALL_TRACE) || user_single_step_requested(current))
 		report_syscall_exit(regs);
 
 	rseq_syscall(regs);
