@@ -2490,6 +2490,12 @@ void syscall_trace_exit(struct pt_regs *regs)
 {
 	unsigned long flags = read_thread_flags();
 
+	/*
+	 * A single-stepped SVC completes the step by entering the kernel.
+	 */
+	if (flags & _TIF_SINGLESTEP)
+		hw_breakpoint_step_completed(current);
+
 	audit_syscall_exit(regs);
 
 	if (flags & _TIF_SYSCALL_TRACEPOINT)
