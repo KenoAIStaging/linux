@@ -872,6 +872,60 @@ NOKPROBE_SYMBOL(do_watchpoint);
 /*
  * Handle single-step exception.
  */
+/*
+ * Finish the current task's step over the instruction that triggered a
+ * breakpoint or watchpoint: re-enable the breakpoints and watchpoints that
+ * do_breakpoint() or do_watchpoint() disabled, and stop single-stepping
+ * unless ptrace or uprobes also asked for the step (suspended_step).
+ * Returns true if the step was only to step over a breakpoint or watchpoint.
+ */
+static bool finish_user_step_over(void)
+{
+	struct debug_info *debug_info = &current->thread.debug;
+	bool stepping_over = false;
+
+	if (debug_info->bps_disabled) {
+		debug_info->bps_disabled = 0;
+		toggle_bp_registers(AARCH64_DBG_REG_BCR, DBG_ACTIVE_EL0, 1);
+		stepping_over = true;
+	}
+
+	if (debug_info->wps_disabled) {
+		debug_info->wps_disabled = 0;
+		toggle_bp_registers(AARCH64_DBG_REG_WCR, DBG_ACTIVE_EL0, 1);
+		stepping_over = true;
+	}
+
+	if (!stepping_over)
+		return false;
+
+	if (debug_info->suspended_step) {
+		debug_info->suspended_step = 0;
+		return false;
+	}
+
+	user_disable_single_step(current);
+	return true;
+}
+NOKPROBE_SYMBOL(finish_user_step_over);
+
+/*
+ * The current task's single-stepped instruction has completed without the
+ * step exception having been taken: an SVC, an instruction the kernel
+ * emulated, or one after which an interrupt was taken first. Finish a step
+ * over a breakpoint or watchpoint now, rather than leave it pending across
+ * ptrace stops until the step exception.
+ */
+void hw_breakpoint_step_completed(void)
+{
+	unsigned long flags;
+
+	local_irq_save(flags);
+	finish_user_step_over();
+	local_irq_restore(flags);
+}
+NOKPROBE_SYMBOL(hw_breakpoint_step_completed);
+
 bool try_step_suspended_breakpoints(struct pt_regs *regs)
 {
 	struct debug_info *debug_info = &current->thread.debug;
@@ -884,27 +938,7 @@ bool try_step_suspended_breakpoints(struct pt_regs *regs)
 	 * false if we need to handle a single-step.
 	 */
 	if (user_mode(regs)) {
-		if (debug_info->bps_disabled) {
-			debug_info->bps_disabled = 0;
-			toggle_bp_registers(AARCH64_DBG_REG_BCR, DBG_ACTIVE_EL0, 1);
-			handled_exception = true;
-		}
-
-		if (debug_info->wps_disabled) {
-			debug_info->wps_disabled = 0;
-			toggle_bp_registers(AARCH64_DBG_REG_WCR, DBG_ACTIVE_EL0, 1);
-			handled_exception = true;
-		}
-
-		if (handled_exception) {
-			if (debug_info->suspended_step) {
-				debug_info->suspended_step = 0;
-				/* Allow exception handling to fall-through. */
-				handled_exception = false;
-			} else {
-				user_disable_single_step(current);
-			}
-		}
+		handled_exception = finish_user_step_over();
 	} else if (*kernel_step != ARM_KERNEL_STEP_NONE) {
 		toggle_bp_registers(AARCH64_DBG_REG_BCR, DBG_ACTIVE_EL1, 1);
 		toggle_bp_registers(AARCH64_DBG_REG_WCR, DBG_ACTIVE_EL1, 1);

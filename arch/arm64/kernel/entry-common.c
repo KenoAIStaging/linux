@@ -882,6 +882,13 @@ static void noinstr el0_interrupt(struct pt_regs *regs,
 
 	write_sysreg(DAIF_PROCCTX_NOIRQ, daif);
 
+	/*
+	 * An interrupt can be taken after a single-stepped instruction
+	 * completed and before the step exception (SPSR.SS clear).
+	 */
+	if (!(regs->pstate & DBG_SPSR_SS) && test_thread_flag(TIF_SINGLESTEP))
+		hw_breakpoint_step_completed();
+
 	if (regs->pc & BIT(55))
 		arm64_apply_bp_hardening();
 

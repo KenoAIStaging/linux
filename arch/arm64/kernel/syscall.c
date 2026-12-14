@@ -62,7 +62,13 @@ static inline bool has_syscall_work(unsigned long flags)
 static void el0_svc_common(struct pt_regs *regs, int scno, int sc_nr,
 			   const syscall_fn_t syscall_table[])
 {
-	unsigned long flags = read_thread_flags();
+	unsigned long flags;
+
+	/* A single-stepped SVC completes the step by entering the kernel. */
+	if (test_thread_flag(TIF_SINGLESTEP))
+		hw_breakpoint_step_completed();
+
+	flags = read_thread_flags();
 
 	regs->orig_x0 = regs->regs[0];
 	regs->syscallno = scno;
